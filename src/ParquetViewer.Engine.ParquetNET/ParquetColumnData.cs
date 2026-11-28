@@ -2,6 +2,7 @@ using Parquet.Schema;
 using ParquetViewer.Engine.Types;
 using System.Collections;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace ParquetViewer.Engine.ParquetNET;
 
@@ -157,7 +158,12 @@ internal sealed class StringColumnData(ParquetSchemaElement field, ReadOnlyMemor
 {
     public override Type ValueType => typeof(string);
 
-    protected override object Convert(ReadOnlyMemory<char> value) => new string(value.Span);
+    // Parquet.Net 6.2.1+ backs string values with strings, so reuse that string instead of copying it: half the
+    // allocations, and rows with the same dictionary value share one instance. Anything else is copied, as before.
+    protected override object Convert(ReadOnlyMemory<char> value) =>
+        MemoryMarshal.TryGetString(value, out string? s, out int start, out int length) && start == 0 && length == s.Length
+            ? s
+            : new string(value.Span);
 }
 
 internal sealed class BinaryColumnData(ParquetSchemaElement field, ReadOnlyMemory<byte>[] data, int[]? definitionLevels, int[]? repetitionLevels)
