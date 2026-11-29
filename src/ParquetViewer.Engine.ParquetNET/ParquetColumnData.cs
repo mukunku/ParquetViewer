@@ -158,7 +158,7 @@ internal sealed class StringColumnData(ParquetSchemaElement field, ReadOnlyMemor
 {
     public override Type ValueType => typeof(string);
 
-    // Parquet.Net 6.2.1+ backs string values with strings, so reuse that string instead of copying it: half the
+    // Parquet.Net 6.3.0+ backs string values with strings, so reuse that string instead of copying it: half the
     // allocations, and rows with the same dictionary value share one instance. Anything else is copied, as before.
     protected override object Convert(ReadOnlyMemory<char> value) =>
         MemoryMarshal.TryGetString(value, out string? s, out int start, out int length) && start == 0 && length == s.Length

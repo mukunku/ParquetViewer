@@ -352,6 +352,28 @@ public abstract class EngineTests
     }
 
     [SkippableTestMethod]
+    [SkipWhen(typeof(DuckDBEngineTests), "Only Parquet.NET's string values can be reused")]
+    public async Task DICTIONARY_ENCODED_STRINGS_TEST()
+    {
+        await using var parquetEngine = await OpenFileOrFolderAsync("Data/DICTIONARY_ENCODED_STRINGS_TEST.parquet");
+
+        Assert.AreEqual(6, parquetEngine.RecordCount);
+        Assert.HasCount(2, parquetEngine.Fields);
+
+        var dataTable = (await parquetEngine.ReadRowsAsync(parquetEngine.Fields, 0, 6, default))(false);
+
+        Assert.AreEqual("apple", dataTable.Rows[0][1]);
+        Assert.AreEqual("banana", dataTable.Rows[1][1]);
+        Assert.AreEqual("apple", dataTable.Rows[2][1]);
+        Assert.AreEqual(DBNull.Value, dataTable.Rows[3][1]);
+        Assert.AreEqual("banana", dataTable.Rows[4][1]);
+        Assert.AreEqual("apple", dataTable.Rows[5][1]);
+
+        Assert.AreSame(dataTable.Rows[0][1], dataTable.Rows[2][1]);
+        Assert.AreSame(dataTable.Rows[1][1], dataTable.Rows[4][1]);
+    }
+
+    [SkippableTestMethod]
     public async Task STRUCT_TYPE_TEST()
     {
         await using var parquetEngine = await OpenFileOrFolderAsync("Data/STRUCT_TYPE_TEST.parquet");
