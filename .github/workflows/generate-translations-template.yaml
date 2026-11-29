@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
             # Find all .resx files for Turkish (tr) as that is our source of truth
-            $turkishResxFiles = Get-ChildItem -Path . -Recurse -Filter "*.tr.resx"
+            $turkishResxFiles = Get-ChildItem -Path . -Recurse -Filter "*.tr.resx" | Sort-Object FullName
         
             # Array to hold all combined translation entries
             $combinedTranslations = @()

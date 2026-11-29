@@ -7,7 +7,7 @@ namespace ParquetViewer.Exceptions;
 /// </summary>
 public class TooManyRowsException : Exception
 {
-    public TooManyRowsException(Exception innerException) : base("Too many rows to display.", innerException)
+    public TooManyRowsException(Exception innerException) : base(Resources.Errors.TooManyRowsErrorMessage, innerException)
     {
     }
 }

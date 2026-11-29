@@ -436,6 +436,15 @@ namespace ParquetViewer.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Too many rows to display. Please try loading fewer rows..
+        /// </summary>
+        internal static string TooManyRowsErrorMessage {
+            get {
+                return ResourceManager.GetString("TooManyRowsErrorMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to An unexpected assembly version was encountered: {0}.
         /// </summary>
         internal static string UnexpectedAssemblyVersionErrorFormat {
