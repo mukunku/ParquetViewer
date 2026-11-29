@@ -228,7 +228,7 @@ public partial class MainForm
         }
     }
 
-    private static async Task WriteDataToExcel2007FileAsync(DataTable mainDataSource, string path, string sheetName, CancellationToken cancellationToken, IProgress<int> progress)
+    internal static async Task WriteDataToExcel2007FileAsync(DataTable mainDataSource, string path, string sheetName, CancellationToken cancellationToken, IProgress<int> progress)
     {
         const int MAX_XLSX_SHEET_NAME_LENGTH = 31;
 
