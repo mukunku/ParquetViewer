@@ -6,6 +6,10 @@
 "AboutBox.resx","labelProductName.Text",,"Product Name","Ürün İsmi",""
 "AboutBox.resx","labelVersion.Text",,"Version {0}{1}","Sürüm {0}{1}",""
 "AboutBox.resx","newVersionLabel.Text",,"(Latest: {0})","(Güncel: {0})",""
+"QuickPeekForm.resx","$this.Text",,"Quick Peek","Hızlı Önizleme",""
+"QuickPeekForm.resx","copyToClipboardToolStripMenuItem.Text",,"Copy to clipboard","Panoya kopyala",""
+"QuickPeekForm.resx","saveImageToFileButton.Text",,"Save as PNG","PNG olarak Kaydet",""
+"QuickPeekForm.resx","takeMeBackLinkLabel.Text",,"<<< back","<<< geri",""
 "CustomDateFormatInputForm.resx","$this.Text",,"ParquetViewer - Date Format Configuration","ParquetViewer - Tarih Formatı Ayarı",""
 "CustomDateFormatInputForm.resx","dateFormatDocsLinkLabel.Text",,"Click here to see all format specifiers","Tüm format dizeleri için buraya tıklayın",""
 "CustomDateFormatInputForm.resx","desiredDateFormatTextBox.PlaceholderText",,"E.g. yyyy-MM-dd hh:mm:ss tt","Örnek: yyyy-MM-dd hh:mm:ss tt",""
@@ -76,10 +80,6 @@
 "MetadataViewer.resx","$this.Text",,"Parquet Metadata Viewer","Parquet Metadata Önizleyicisi",""
 "MetadataViewer.resx","closeButton.Text",,"Close","Kapat",""
 "MetadataViewer.resx","loadingTab.Text",,"Loading...","Yükleniyor...",""
-"QuickPeekForm.resx","$this.Text",,"Quick Peek","Hızlı Önizleme",""
-"QuickPeekForm.resx","copyToClipboardToolStripMenuItem.Text",,"Copy to clipboard","Panoya kopyala",""
-"QuickPeekForm.resx","saveImageToFileButton.Text",,"Save as PNG","PNG olarak Kaydet",""
-"QuickPeekForm.resx","takeMeBackLinkLabel.Text",,"<<< back","<<< geri",""
 "Errors.resx","CopyAsWhereTooLargeErrorMessage","Shown when the user right-click's on too many cells and selects the Copy as WHERE... option","The selected data is too large. Please select less cells.","Çok fazla veri seçili. Lütfen daha az hücre seçin.",""
 "Errors.resx","CopyAsWhereTooLargeErrorTitle","Shown when the user right-click's on too many cells and selects the Copy as WHERE... option","Copy to clipboard failed","Panoya kopyalama başarısız oldu",""
 "Errors.resx","CopyErrorMessageText","Shown in the messagebox for unhandled exceptions to teach users how to copy the error text","(CTRL+C to copy)","(Kopyalamak için CTRL+C)",""
@@ -133,6 +133,7 @@ Lütfen farklı bir dosya tipi seçin veya kaydetmeye çalıştığınız alan s
 Please try another file format or reduce the amount of columns you are exporting. Your columns: {1}",".xlsx dosya formatı en fazla {0} sütun desteklemektedir.
 
 Lütfen farklı bir dosya tipi seçin veya kaydetmeye çalıştığınız alan sayısını azaltın. Alan sayınız: {1} ",""
+"Errors.resx","TooManyRowsErrorMessage","Shown when the grid can't display all of the loaded rows, e.g. tens of millions of them","Too many rows to display. Please try loading fewer rows.","Gösterilecek satır sayısı çok fazla. Lütfen daha az satır yüklemeyi deneyin.",""
 "Errors.resx","UnexpectedAssemblyVersionErrorFormat","Thrown in the rare case the executable has a non semantic version number","An unexpected assembly version was encountered: {0}","Beklenmedik bir program sürümü ile karşılaşıldı: {0}",""
 "Errors.resx","UnexpectedFileReadErrorMessageFormat","Shown when we can't open a parquet file and we don't know why.","Could not load parquet file.
 
