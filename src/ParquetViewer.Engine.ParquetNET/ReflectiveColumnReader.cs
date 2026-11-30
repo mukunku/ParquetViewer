@@ -62,6 +62,61 @@ internal static class ReflectiveColumnReader
         return ParquetColumnData.Create(fieldSchemaElement, values, definitionLevels, repetitionLevels);
     }
 
+    //One closed ReadRangeCoreAsync<T> per CLR type, like _reads
+    private static readonly ConcurrentDictionary<Type, MethodInfo> _rangeReads = new();
+
+    private static readonly MethodInfo _readRangeCoreDefinition = typeof(ReflectiveColumnReader)
+        .GetMethod(nameof(ReadRangeCoreAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    /// <summary>
+    /// Reads rows [<paramref name="rowOffset"/>, <paramref name="rowOffset"/> + <paramref name="rowCount"/>) of one
+    /// column, decoding only the pages that hold them, into a <see cref="ParquetColumnData"/> that starts at the
+    /// first of those rows.
+    /// </summary>
+    public static async Task<ParquetColumnData> ReadRangeAsync(ParquetRowGroupReader groupReader, ParquetSchemaElement fieldSchemaElement,
+        long rowOffset, int rowCount, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(groupReader);
+        ArgumentNullException.ThrowIfNull(fieldSchemaElement);
+
+        var field = fieldSchemaElement.DataField ?? throw new MalformedFieldException($"Field `{fieldSchemaElement.PathWithParent}` has no data field");
+        var clrType = field.ClrType;
+        if (!clrType.IsValueType)
+        {
+            throw new ParquetEngineException(
+                $"Column `{field.Path}` with type '{clrType}' is not a value type.");
+        }
+
+        var readRange = _rangeReads.GetOrAdd(clrType, type => _readRangeCoreDefinition.MakeGenericMethod(type));
+        (Array values, int[]? definitionLevels, int[]? repetitionLevels) result;
+        try
+        {
+            result = await (Task<(Array, int[]?, int[]?)>)readRange.Invoke(null, [groupReader, field, rowOffset, rowCount, cancellationToken])!;
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            throw ex.InnerException;
+        }
+
+        return ParquetColumnData.Create(fieldSchemaElement, result.values, result.definitionLevels, result.repetitionLevels);
+    }
+
+    /// <summary>
+    /// Copies a row range out of Parquet.Net's pooled buffers into arrays shaped like a full read's: one slot per
+    /// level entry, with the defined values packed at the front.
+    /// </summary>
+    private static async Task<(Array, int[]?, int[]?)> ReadRangeCoreAsync<T>(ParquetRowGroupReader groupReader, DataField field,
+        long rowOffset, int rowCount, CancellationToken cancellationToken) where T : struct
+    {
+        using var data = await groupReader.ReadRawColumnDataAsync<T>(field, rowOffset, rowCount, cancellationToken);
+        var definitionLevels = field.MaxDefinitionLevel > 0 ? data.DefinitionLevels.ToArray() : null;
+        var repetitionLevels = field.MaxRepetitionLevel > 0 ? data.RepetitionLevels.ToArray() : null;
+        var entries = definitionLevels?.Length ?? repetitionLevels?.Length ?? data.Values.Length;
+        var values = new T[entries];
+        data.Values.CopyTo(values);
+        return (values, definitionLevels, repetitionLevels);
+    }
+
     /// <summary>
     /// Reads the raw values of a column into a new array, writing the definition and repetition levels back
     /// into the caller's buffers.

@@ -43,6 +43,7 @@ internal sealed class LeafCursor
 
     public void Advance() => Position++;
 
+    // TODO: Should we remove SkipRows logic since parquet.net skips for us now
     /// <summary>
     /// Moves past <paramref name="rows"/> whole rows. A new row starts at every repetition level of 0.
     /// </summary>
