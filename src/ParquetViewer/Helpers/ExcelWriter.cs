@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using ParquetViewer.Exceptions;
+using System.IO;
 using System.Text;
 
 namespace ParquetViewer.Helpers;
@@ -13,6 +14,24 @@ public class ExcelWriter
 
     private readonly ushort[] _clBegin = [0x0809, 8, 0, 0x10, 0, 0];
     private readonly ushort[] _clEnd = [0x0A, 00];
+
+    /// <summary>
+    /// Cells hold 8-bit text, which Excel reads using the file's code page. Excel reads multi-byte text (UTF-8, Chinese
+    /// code pages) with trailing NULs or garbage, so we use Windows-1252, which covers Western European text.
+    /// Text with characters it doesn't have throws <see cref="XlsUnsupportedCharacterException"/> so the user can switch to .xlsx.
+    /// </summary>
+    private const ushort TEXT_CODE_PAGE = 1252;
+    private static readonly Encoding _textEncoding = CreateTextEncoding();
+
+    private static Encoding CreateTextEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); //.NET only has the Windows code pages once this is registered
+        return Encoding.GetEncoding(TEXT_CODE_PAGE, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+    }
+
+    //An RK number only has 30 bits for an integer, so anything outside this range has to be written as a double
+    private const int MIN_RK_INTEGER = -(1 << 29);
+    private const int MAX_RK_INTEGER = (1 << 29) - 1;
 
     private void WriteUshortArray(ushort[] value)
     {
@@ -35,11 +54,20 @@ public class ExcelWriter
     /// <param name="row">The row.</param>
     /// <param name="col">The col.</param>
     /// <param name="value">The string value.</param>
+    /// <exception cref="XlsUnsupportedCharacterException">The text has characters Windows-1252 doesn't have</exception>
     public void WriteCell(int row, int col, string value)
     {
         ushort[] clData = [0x0204, 0, 0, 0, 0, 0];
-        int iLen = value.Length;
-        byte[] plainText = Encoding.UTF8.GetBytes(value);
+        byte[] plainText;
+        try
+        {
+            plainText = _textEncoding.GetBytes(value);
+        }
+        catch (EncoderFallbackException ex)
+        {
+            throw new XlsUnsupportedCharacterException(ex);
+        }
+        int iLen = plainText.Length; //The lengths are in bytes
         clData[1] = (ushort)(8 + iLen);
         clData[2] = (ushort)row;
         clData[3] = (ushort)col;
@@ -56,6 +84,12 @@ public class ExcelWriter
     /// <param name="value">The value.</param>
     public void WriteCell(int row, int col, int value)
     {
+        if (value < MIN_RK_INTEGER || value > MAX_RK_INTEGER)
+        {
+            WriteCell(row, col, (double)value);
+            return;
+        }
+
         ushort[] clData = [0x027E, 10, 0, 0, 0];
         clData[2] = (ushort)row;
         clData[3] = (ushort)col;
@@ -98,6 +132,7 @@ public class ExcelWriter
     public void BeginWrite()
     {
         WriteUshortArray(_clBegin);
+        WriteUshortArray([0x0042, 2, TEXT_CODE_PAGE]); //CODEPAGE record, so the text reads the same on any system
     }
 
     /// <summary>

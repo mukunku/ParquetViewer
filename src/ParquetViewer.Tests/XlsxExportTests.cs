@@ -110,6 +110,38 @@ public class XlsxExportTests
         Assert.AreEqual(string.Empty, rows[4][3].Text);
     }
 
+    /// <summary>
+    /// MiniExcel picks how each type is written, so this pins the types BuildTable doesn't have in case an upgrade changes them.
+    /// </summary>
+    [TestMethod]
+    public async Task EXPORTS_OTHER_VALUE_TYPES()
+    {
+        var table = new DataTable();
+        table.Columns.Add("day", typeof(DateOnly));
+        table.Columns.Add("time", typeof(TimeOnly));
+        table.Columns.Add("price", typeof(decimal));
+        table.Columns.Add("flag", typeof(bool));
+        table.Columns.Add("uuid", typeof(Guid));
+        table.Columns.Add("bytes", typeof(ByteArrayValue));
+        table.Columns.Add("map", typeof(MapValue));
+        table.Columns.Add("struct", typeof(StructValue));
+        var time = new TimeOnly(8, 30, 15, 250);
+        table.Rows.Add(new DateOnly(2024, 5, 17), time, 12.345m, true, Guid.Parse("01234567-89ab-cdef-0123-456789abcdef"),
+            new ByteArrayValue([1, 2, 255]), DBNull.Value, DBNull.Value);
+
+        var row = ReadSheet(await ExportAsync(table))[1];
+
+        //Dates and times are numbers too (times as a fraction of a day), so Excel can format and calculate with them
+        Assert.AreEqual(("n", AsSpreadsheetNumber(new DateTime(2024, 5, 17))), row[0]);
+        Assert.AreEqual("n", row[1].Type);
+        Assert.AreEqual(time.ToTimeSpan().TotalDays, double.Parse(row[1].Text, CultureInfo.InvariantCulture), 1e-9);
+        Assert.AreEqual(("n", "12.345"), row[2]);
+        Assert.AreEqual(("b", "1"), row[3]);
+        Assert.AreEqual(("inlineStr", "01234567-89ab-cdef-0123-456789abcdef"), row[4]);
+        Assert.AreEqual(("inlineStr", "01-02-FF"), row[5]);
+        Assert.IsTrue(row.Skip(6).All(cell => cell.Text == string.Empty), "Null values should be empty cells");
+    }
+
     [TestMethod]
     public async Task EXPORT_RESPECTS_DEFAULT_VIEW_SORT_AND_FILTER()
     {

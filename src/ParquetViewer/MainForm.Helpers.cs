@@ -130,17 +130,16 @@ public partial class MainForm
         catch (XlsCellLengthException ex)
         {
             CleanupFile(filePath);
-
-            if (MessageBox.Show(this,
+            rerunType = AskToSwitchToXlsx(
                 Resources.Strings.SwitchFromXlsToXlsxMessageFormat.Format(ex.MaxLength, ex.FileType.GetExtension(), FileType.XLSX.GetExtension()),
-                Resources.Strings.SwitchFromXlsToXlsxMessageTitle,
-                MessageBoxButtons.OKCancel, MessageBoxIcon.Exclamation) == DialogResult.OK)
-            {
-                //On re-run we will create the same file with the .xlsx extension.
-                //If such a file already exists, we will overwrite it. I think this is fine
-                //since the user was already okay with overwriting the .xls file.
-                rerunType = FileType.XLSX;
-            }
+                Resources.Strings.SwitchFromXlsToXlsxMessageTitle);
+        }
+        catch (XlsUnsupportedCharacterException ex)
+        {
+            CleanupFile(filePath);
+            rerunType = AskToSwitchToXlsx(
+                Resources.Strings.XlsUnsupportedCharactersMessageFormat.Format(ex.FileType.GetExtension(), FileType.XLSX.GetExtension()),
+                Resources.Strings.XlsUnsupportedCharactersMessageTitle);
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -160,6 +159,16 @@ public partial class MainForm
         if (rerunType is not null)
         {
             ExportResults(default, filePath is not null ? Path.ChangeExtension(filePath, rerunType.Value.GetExtension()) : filePath);
+        }
+
+        FileType? AskToSwitchToXlsx(string message, string title)
+        {
+            //On re-run we will create the same file with the .xlsx extension.
+            //If such a file already exists, we will overwrite it. I think this is fine
+            //since the user was already okay with overwriting the .xls file.
+            return MessageBox.Show(this, message, title, MessageBoxButtons.OKCancel, MessageBoxIcon.Exclamation) == DialogResult.OK
+                ? FileType.XLSX
+                : null;
         }
 
         static void CleanupFile(string? filePath)
@@ -322,7 +331,7 @@ public partial class MainForm
                 }
             }, cancellationToken);
 
-    private static Task WriteDataToExcel93FileAsync(DataTable dataTable, string path, CancellationToken cancellationToken, IProgress<int> progress)
+    internal static Task WriteDataToExcel93FileAsync(DataTable dataTable, string path, CancellationToken cancellationToken, IProgress<int> progress)
         => Task.Run(() =>
             {
                 string dateFormat = AppSettings.DateTimeDisplayFormat.GetDateFormat();

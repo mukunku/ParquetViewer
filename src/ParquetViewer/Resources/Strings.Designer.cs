@@ -675,5 +675,25 @@ namespace ParquetViewer.Resources {
                 return ResourceManager.GetString("WordWrapContextMenuItemText", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Some values contain characters that {0} files can&apos;t store, such as Chinese, Japanese or emoji.
+        ///
+        ///Would you like to switch to a {1} file instead?.
+        /// </summary>
+        internal static string XlsUnsupportedCharactersMessageFormat {
+            get {
+                return ResourceManager.GetString("XlsUnsupportedCharactersMessageFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unsupported characters - Switch export type?.
+        /// </summary>
+        internal static string XlsUnsupportedCharactersMessageTitle {
+            get {
+                return ResourceManager.GetString("XlsUnsupportedCharactersMessageTitle", resourceCulture);
+            }
+        }
     }
 }

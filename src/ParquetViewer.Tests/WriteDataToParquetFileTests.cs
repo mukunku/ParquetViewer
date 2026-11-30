@@ -371,6 +371,105 @@ public class WriteDataToParquetFileTests
     }
 
     /// <summary>
+    /// Writes a file big enough to get many data pages per column (Parquet.Net splits them every
+    /// <see cref="Parquet.ParquetOptions.DefaultDataPageRowCountLimit"/> rows) and two row groups, with a unique
+    /// id per row and nulls in two of the columns.
+    /// </summary>
+    private async Task<(string Path, DataTable Written)> WriteMultiPageFileAsync()
+    {
+        const int totalRows = 150_001;
+
+        await using var engine = await OpenAsync("Data/PARQUET-MR_1.15.0.parquet");
+        var template = await ReadAllAsync(engine);
+
+        var grown = template.Clone();
+        grown.BeginLoadData();
+        for (var id = 0; id < totalRows; id++)
+        {
+            var values = template.Rows[id % template.Rows.Count].ItemArray;
+            values[grown.Columns["id"]!.Ordinal] = id;
+            if (id % 7 == 0)
+                values[grown.Columns["name"]!.Ordinal] = DBNull.Value;
+            if (id % 11 == 0)
+                values[grown.Columns["lastLogin"]!.Ordinal] = DBNull.Value;
+            grown.LoadDataRow(values, true);
+        }
+        grown.EndLoadData();
+
+        var path = NewTempPath();
+        await engine.WriteDataToParquetFileAsync(grown, path, new Progress<int>(), null, default);
+        return (path, grown);
+    }
+
+    /// <summary>
+    /// The grid only loads a page of rows, which reads just the data pages holding them using the offset index
+    /// Parquet.Net now writes. Reads slices of an exported file around page and row group boundaries and checks
+    /// they match the same rows from a full read.
+    /// </summary>
+    [TestMethod]
+    public async Task EXPORTED_FILE_CAN_BE_READ_FROM_ANY_ROW()
+    {
+        var (path, written) = await WriteMultiPageFileAsync();
+
+        //Without an offset index the slices below are still read correctly, just not the fast way this test is meant to cover
+        await using (var reader = await Parquet.ParquetReader.CreateAsync(path))
+        {
+            Assert.AreEqual(2, reader.RowGroupCount, "test setup should span two row groups");
+            using var rowGroup = reader.OpenRowGroupReader(0);
+            foreach (var dataField in reader.Schema.DataFields)
+                Assert.IsNotNull(rowGroup.GetMetadata(dataField)?.OffsetIndexOffset, $"column `{dataField.Path}` has no offset index");
+        }
+
+        await using var rewritten = await OpenAsync(path);
+        var full = await ReadAllAsync(rewritten);
+        Assert.HasCount(written.Rows.Count, full.Rows);
+
+        const int pageRows = Parquet.ParquetOptions.DefaultDataPageRowCountLimit;
+        const int rowGroupRows = 100_000; //WriteDataToParquetFileAsync's batch size
+        (int Offset, int Count)[] slices =
+        [
+            (0, 1_000),                              //The first page, like the grid's first load
+            (pageRows - 10, 20),                     //Across a page boundary
+            (pageRows * 2 + 123, 1_000),             //Inside a page further in
+            (rowGroupRows - 10, 20),                 //Across the row group boundary
+            (rowGroupRows + pageRows - 5, 10),       //Across a page boundary in the second row group
+            (written.Rows.Count - 5, 1_000),         //The last rows, asking for more than are left
+        ];
+        foreach (var (offset, count) in slices)
+        {
+            var slice = (await rewritten.ReadRowsAsync(rewritten.Fields, offset, count, default))(false);
+            var expectedCount = Math.Min(count, written.Rows.Count - offset);
+            Assert.HasCount(expectedCount, slice.Rows, $"wrong row count for offset {offset}");
+
+            for (var row = 0; row < expectedCount; row++)
+                for (var column = 0; column < full.Columns.Count; column++)
+                    if (!CellsEqual(full.Rows[offset + row][column], slice.Rows[row][column]))
+                        Assert.Fail($"offset {offset}, row {row}, column `{full.Columns[column].ColumnName}`: expected " +
+                            $"`{Normalise(full.Rows[offset + row][column])}` but got `{Normalise(slice.Rows[row][column])}`");
+        }
+    }
+
+    /// <summary>
+    /// Parquet.Net now writes many data pages per column chunk plus an offset index, instead of one page per chunk.
+    /// Other tools should read that the same, so check DuckDB reads back exactly what Parquet.Net does.
+    /// </summary>
+    [TestMethod]
+    public async Task EXPORTED_FILE_CAN_BE_READ_BY_DUCKDB()
+    {
+        var (path, written) = await WriteMultiPageFileAsync();
+
+        await using var rewritten = await OpenAsync(path);
+        var expected = await ReadAllAsync(rewritten);
+        Assert.HasCount(written.Rows.Count, expected.Rows);
+
+        await using var duckDb = await Engine.DuckDB.ParquetEngine.OpenFileOrFolderAsync(path);
+        Assert.AreEqual(expected.Rows.Count, duckDb.RecordCount);
+        var actual = (await duckDb.ReadRowsAsync(duckDb.Fields, 0, int.MaxValue))(false);
+
+        AssertTablesMatch(expected, actual);
+    }
+
+    /// <summary>
     /// Documented limitation rather than a bug: the write path can't reconstruct list, map or struct
     /// columns from the flat DataTable the grid uses, and refuses rather than writing something wrong.
     /// </summary>

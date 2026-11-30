@@ -345,4 +345,12 @@ Tercihinizi Düzen menüsünden istediğiniz zaman değiştirebilirsiniz.</value
   <data name="WordWrapContextMenuItemText" xml:space="preserve">
     <value>Metni Kaydır</value>
   </data>
+  <data name="XlsUnsupportedCharactersMessageFormat" xml:space="preserve">
+    <value>Bazı değerler {0} dosyalarının saklayamadığı karakterler içeriyor (örneğin Çince, Japonca veya emoji).
+
+Onun yerine sonuçları {1} dosyasına aktarmak ister misiniz?</value>
+  </data>
+  <data name="XlsUnsupportedCharactersMessageTitle" xml:space="preserve">
+    <value>Desteklenmeyen karakterler - Dosya tipi değiştirilsin mi?</value>
+  </data>
 </root>
