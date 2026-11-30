@@ -277,7 +277,7 @@ Onun yerine sonuçlari {2} dosyasına aktarmak ister misiniz?",""
 "Strings.resx","TypeText","Shown in the title bar of quick peek windows for image previews","Type","Format",""
 "Strings.resx","UnsupportedFieldCountTextFormat","Shown in the field selection dialog to indicate how many fields are unsupported by ParquetViewer","Unsupported: {0}","Desteklenmeyen: {0}",""
 "Strings.resx","WordWrapContextMenuItemText","Right click context menu item shown when a column has cut off text and the user right clicks the column header.","Wrap Text","Metni Kaydır",""
-"Strings.resx","XlsUnsupportedCharactersMessageFormat","Shown when the user exports to an xls file but some text can't be stored in that format (it only supports Western European characters). {0} is the xls extension and {1} is the xlsx extension, which supports all characters","Some values contain characters that {0} files can't store, such as Chinese, Japanese or emoji.
+"Strings.resx","XlsUnsupportedCharactersMessageFormat","Shown when the user exports to an xls file but some text can't be stored in that format (it only supports the characters of the user's own Windows code page, such as Western European, Turkish or Cyrillic, and never Chinese, Japanese, Korean or emoji). {0} is the xls extension and {1} is the xlsx extension, which supports all characters","Some values contain characters that {0} files can't store, such as Chinese, Japanese or emoji.
 
 Would you like to switch to a {1} file instead?","Bazı değerler {0} dosyalarının saklayamadığı karakterler içeriyor (örneğin Çince, Japonca veya emoji).
 
