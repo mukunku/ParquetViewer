@@ -93,9 +93,25 @@ internal static class ReflectiveColumnReader
         {
             result = await (Task<(Array, int[]?, int[]?)>)readRange.Invoke(null, [groupReader, field, rowOffset, rowCount, cancellationToken])!;
         }
-        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        catch (OverflowException)
         {
-            throw ex.InnerException;
+            //Let ParquetEngine.ReadColumnAsync handle this error
+            throw;
+        }
+        catch (ParquetException)
+        {
+            //Let ParquetEngine.ReadColumnAsync handle this error
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            //LoadFileToGridviewImplAsync will swallow this so bubble it up
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new ParquetEngineException(
+                $"Parquet.Net describes column `{field.Path}` as '{clrType}', which could not be read.", ex);
         }
 
         return ParquetColumnData.Create(fieldSchemaElement, result.values, result.definitionLevels, result.repetitionLevels);
