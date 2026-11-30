@@ -1,4 +1,6 @@
 ﻿using ParquetViewer.Exceptions;
+using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -16,17 +18,16 @@ public class ExcelWriter
     private readonly ushort[] _clEnd = [0x0A, 00];
 
     /// <summary>
-    /// Cells hold 8-bit text, which Excel reads using the file's code page. Excel reads multi-byte text (UTF-8, Chinese
-    /// code pages) with trailing NULs or garbage, so we use Windows-1252, which covers Western European text.
+    /// Cells hold 8-bit text, which Excel reads using the file's code page. See <see cref="GetTextEncoding"/> for which one we use.
     /// Text with characters it doesn't have throws <see cref="XlsUnsupportedCharacterException"/> so the user can switch to .xlsx.
     /// </summary>
-    private const ushort TEXT_CODE_PAGE = 1252;
-    private static readonly Encoding _textEncoding = CreateTextEncoding();
+    private readonly Encoding _textEncoding;
 
-    private static Encoding CreateTextEncoding()
+    private const int DEFAULT_TEXT_CODE_PAGE = 1252; //Windows-1252, Western European
+
+    static ExcelWriter()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance); //.NET only has the Windows code pages once this is registered
-        return Encoding.GetEncoding(TEXT_CODE_PAGE, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
     }
 
     //An RK number only has 30 bits for an integer, so anything outside this range has to be written as a double
@@ -46,6 +47,30 @@ public class ExcelWriter
     public ExcelWriter(Stream stream)
     {
         _writer = new BinaryWriter(stream);
+        _textEncoding = GetTextEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage); //The user's regional format, not the UI language
+    }
+
+    /// <summary>
+    /// The user's code page if it's a single-byte one, e.g. 1254 on Turkish or 1251 on Russian Windows, so their own language can be stored.
+    /// Excel reads multi-byte text (UTF-8, Chinese, Japanese, Korean code pages) with trailing NULs or garbage, so those get Windows-1252.
+    /// </summary>
+    internal static Encoding GetTextEncoding(int userCodePage)
+    {
+        try
+        {
+            var encoding = GetStrictEncoding(userCodePage);
+            if (encoding.IsSingleByte)
+                return encoding;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            //Not a code page we can use, e.g. 0 for cultures that only use Unicode
+        }
+
+        return GetStrictEncoding(DEFAULT_TEXT_CODE_PAGE);
+
+        static Encoding GetStrictEncoding(int codePage) =>
+            Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
     }
 
     /// <summary>
@@ -54,7 +79,7 @@ public class ExcelWriter
     /// <param name="row">The row.</param>
     /// <param name="col">The col.</param>
     /// <param name="value">The string value.</param>
-    /// <exception cref="XlsUnsupportedCharacterException">The text has characters Windows-1252 doesn't have</exception>
+    /// <exception cref="XlsUnsupportedCharacterException">The text has characters the file's code page doesn't have</exception>
     public void WriteCell(int row, int col, string value)
     {
         ushort[] clData = [0x0204, 0, 0, 0, 0, 0];
@@ -132,7 +157,7 @@ public class ExcelWriter
     public void BeginWrite()
     {
         WriteUshortArray(_clBegin);
-        WriteUshortArray([0x0042, 2, TEXT_CODE_PAGE]); //CODEPAGE record, so the text reads the same on any system
+        WriteUshortArray([0x0042, 2, (ushort)_textEncoding.CodePage]); //CODEPAGE record, so the text reads the same on any system
     }
 
     /// <summary>

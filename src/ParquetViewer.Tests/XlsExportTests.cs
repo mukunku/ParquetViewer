@@ -3,6 +3,7 @@ using ParquetViewer.Exceptions;
 using ParquetViewer.Helpers;
 using ParquetViewer.Tests.TestHelpers;
 using System.Data;
+using System.Globalization;
 using System.Text;
 
 namespace ParquetViewer.Tests;
@@ -16,15 +17,17 @@ public class XlsExportTests
 {
     private const ushort BOF = 0x0809, EOF = 0x000A, CODEPAGE = 0x0042, BLANK = 0x0201, NUMBER = 0x0203, LABEL = 0x0204, RK = 0x027E;
 
-    private static readonly Encoding _windows1252 = GetWindows1252();
-
-    private static Encoding GetWindows1252()
+    static XlsExportTests()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        return Encoding.GetEncoding(1252);
     }
 
     private readonly List<string> _tempFiles = [];
+
+    /// <summary>
+    /// The code page of the last exported file
+    /// </summary>
+    private int _codePage;
 
     [TestCleanup]
     public void Cleanup()
@@ -56,10 +59,16 @@ public class XlsExportTests
         return table;
     }
 
-    private async Task<List<Cell>> ExportAsync(DataTable table, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+    /// <param name="culture">The user's regional format to export with, which decides the file's code page. Leaves the current one when null.</param>
+    private async Task<List<Cell>> ExportAsync(DataTable table, IProgress<int>? progress = null, CancellationToken cancellationToken = default,
+        string? culture = null)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.xls");
         _tempFiles.Add(path);
+
+        //Only changes the culture for the rest of this method (and the export's Task.Run), not for the caller
+        if (culture is not null)
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
 
         await MainForm.WriteDataToExcel93FileAsync(table, path, cancellationToken, progress ?? new Progress<int>());
 
@@ -70,11 +79,13 @@ public class XlsExportTests
 
     /// <summary>
     /// Reads every record and checks the file starts with BOF, ends with EOF, and the record lengths add up to the file size.
+    /// Text is decoded with the file's code page, which is saved in <see cref="_codePage"/>.
     /// </summary>
-    private static List<Cell> ReadCells(byte[] file)
+    private List<Cell> ReadCells(byte[] file)
     {
         var cells = new List<Cell>();
         var records = new List<ushort>();
+        Encoding? textEncoding = null;
         var position = 0;
         while (position < file.Length)
         {
@@ -92,7 +103,7 @@ public class XlsExportTests
                 {
                     NUMBER => BitConverter.ToDouble(body[6..14]),
                     RK => BitConverter.ToInt32(body[6..10]) >> 2, //An RK integer is stored shifted left by 2 with flag bits in the bottom 2
-                    LABEL => _windows1252.GetString(body[8..]),
+                    LABEL => (textEncoding ?? throw new AssertFailedException("Text came before the CODEPAGE record")).GetString(body[8..]),
                     _ => null
                 };
                 if (type is LABEL)
@@ -102,7 +113,9 @@ public class XlsExportTests
             }
             else if (type is CODEPAGE)
             {
-                Assert.AreEqual(1252, BitConverter.ToUInt16(body), "Text should be in Windows-1252");
+                _codePage = BitConverter.ToUInt16(body);
+                textEncoding = Encoding.GetEncoding(_codePage);
+                Assert.IsTrue(textEncoding.IsSingleByte, $"Code page {_codePage} isn't single-byte, so Excel won't read its text right");
             }
             else
             {
@@ -191,46 +204,68 @@ public class XlsExportTests
         CollectionAssert.AreEqual(new[] { 0, 1 }, cells.Select(cell => cell.Row).Distinct().ToArray());
     }
 
-    /// <summary>
-    /// Text used to be written as UTF-8 with its length in characters, so any accented character made every record after it unreadable.
-    /// </summary>
     [TestMethod]
-    public async Task NON_ASCII_TEXT_IS_WRITTEN_AS_WINDOWS_1252()
+    [DataRow(1252, 1252, DisplayName = "Western European")]
+    [DataRow(1254, 1254, DisplayName = "Turkish")]
+    [DataRow(1250, 1250, DisplayName = "Central European")]
+    [DataRow(1251, 1251, DisplayName = "Cyrillic")]
+    [DataRow(936, 1252, DisplayName = "Simplified Chinese is multi-byte")]
+    [DataRow(950, 1252, DisplayName = "Traditional Chinese is multi-byte")]
+    [DataRow(932, 1252, DisplayName = "Japanese is multi-byte")]
+    [DataRow(949, 1252, DisplayName = "Korean is multi-byte")]
+    [DataRow(0, 1252, DisplayName = "Unicode only cultures have no code page")]
+    public void THE_USERS_CODE_PAGE_IS_USED_IF_IT_IS_SINGLE_BYTE(int userCodePage, int expectedCodePage)
     {
-        var table = new DataTable();
-        table.Columns.Add("naïve", typeof(string));
-        table.Columns.Add("after", typeof(int));
-        table.Rows.Add("café", 1);
-        table.Rows.Add("“quoted” €5", 2);
-
-        var cells = await ExportAsync(table);
-
-        CollectionAssert.AreEqual(new object[] { "naïve", "after" }, Row(cells, 0).Select(cell => cell.Value).ToArray());
-        CollectionAssert.AreEqual(new object[] { "café", 1 }, Row(cells, 1).Select(cell => cell.Value).ToArray());
-        CollectionAssert.AreEqual(new object[] { "“quoted” €5", 2 }, Row(cells, 2).Select(cell => cell.Value).ToArray());
+        Assert.AreEqual(expectedCodePage, ExcelWriter.GetTextEncoding(userCodePage).CodePage);
     }
 
     /// <summary>
-    /// An .xls cell can only hold Windows-1252 text, so the export stops and the user is asked to switch to .xlsx
+    /// Text used to be written as UTF-8 with its length in characters, so any accented character made every record after it unreadable.
+    /// Now it's written in the user's code page, so text in their own language can be stored.
+    /// </summary>
+    [TestMethod]
+    [DataRow("en-US", 1252, "naïve café “quoted” €5", DisplayName = "Western European")]
+    [DataRow("tr-TR", 1254, "Şişli’de güzel bir gün, İyi Iğdır ılık", DisplayName = "Turkish")]
+    [DataRow("pl-PL", 1250, "Łódź, zażółć gęślą jaźń", DisplayName = "Polish")]
+    [DataRow("ru-RU", 1251, "Съешь же ещё этих мягких булок", DisplayName = "Russian")]
+    [DataRow("el-GR", 1253, "Καλημέρα κόσμε", DisplayName = "Greek")]
+    public async Task TEXT_IS_WRITTEN_IN_THE_USERS_CODE_PAGE(string culture, int expectedCodePage, string text)
+    {
+        var table = new DataTable();
+        table.Columns.Add(text, typeof(string));
+        table.Columns.Add("after", typeof(int));
+        table.Rows.Add(text, 1);
+
+        var cells = await ExportAsync(table, culture: culture);
+
+        Assert.AreEqual(expectedCodePage, _codePage);
+        CollectionAssert.AreEqual(new object[] { text, "after" }, Row(cells, 0).Select(cell => cell.Value).ToArray());
+        CollectionAssert.AreEqual(new object[] { text, 1 }, Row(cells, 1).Select(cell => cell.Value).ToArray());
+    }
+
+    /// <summary>
+    /// An .xls cell can only hold text in a single-byte code page, so the export stops and the user is asked to switch to .xlsx
     /// instead of the characters being lost.
     /// </summary>
     [TestMethod]
-    [DataRow("中文测试", DisplayName = "Chinese")]
-    [DataRow("日本語", DisplayName = "Japanese")]
-    [DataRow("emoji 😀", DisplayName = "Emoji")]
-    public async Task TEXT_WINDOWS_1252_DOES_NOT_HAVE_IS_REJECTED(string text)
+    [DataRow("en-US", "中文测试", DisplayName = "Chinese")]
+    [DataRow("zh-CN", "中文测试", DisplayName = "Chinese on a Chinese system")]
+    [DataRow("ja-JP", "日本語", DisplayName = "Japanese on a Japanese system")]
+    [DataRow("en-US", "emoji 😀", DisplayName = "Emoji")]
+    [DataRow("en-US", "Şişli", DisplayName = "Turkish on a Western system")]
+    public async Task TEXT_THE_CODE_PAGE_DOES_NOT_HAVE_IS_REJECTED(string culture, string text)
     {
         var table = new DataTable();
         table.Columns.Add("text", typeof(string));
         table.Rows.Add("fine");
         table.Rows.Add(text);
-        await Assert.ThrowsAsync<XlsUnsupportedCharacterException>(() => ExportAsync(table));
+        await Assert.ThrowsAsync<XlsUnsupportedCharacterException>(() => ExportAsync(table, culture: culture));
 
         //Same for column names
         var header = new DataTable();
         header.Columns.Add(text, typeof(int));
         header.Rows.Add(1);
-        await Assert.ThrowsAsync<XlsUnsupportedCharacterException>(() => ExportAsync(header));
+        await Assert.ThrowsAsync<XlsUnsupportedCharacterException>(() => ExportAsync(header, culture: culture));
     }
 
     /// <summary>
