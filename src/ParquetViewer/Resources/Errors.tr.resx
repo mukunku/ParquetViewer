@@ -262,4 +262,7 @@ Eğer dosyanın aslında geçerli olduğunu düşünüyorsanız lutfen projenin 
   <data name="RenderResultsErrorTitle" xml:space="preserve">
     <value>Sonuçlar gösterilirken bir hata oluştu</value>
   </data>
+  <data name="TooManyRowsErrorMessage" xml:space="preserve">
+    <value>Gösterilecek satır sayısı çok fazla. Lütfen daha az satır yüklemeyi deneyin.</value>
+  </data>
 </root>

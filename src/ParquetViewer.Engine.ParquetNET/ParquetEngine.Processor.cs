@@ -95,12 +95,13 @@ public partial class ParquetEngine
         long skipRecords, long readRecords, bool isFirstColumn, CancellationToken cancellationToken, IProgress<int>? progress)
     {
         var fieldIndex = dataTable.Columns[field.Path]?.Ordinal ?? throw new ParquetEngineException($"Column `{field.Path}` is missing");
-        var builder = await CreateValueBuilderAsync(field, groupReader, cancellationToken);
+        var builder = await CreateValueBuilderAsync(field, groupReader, skipRecords, readRecords, cancellationToken);
 
         var rowIndex = rowBeginIndex;
         var progressUntilReport = 0;
         const int progressReportThreshold = 10;
-        foreach (var value in builder.ReadRows(skipRecords, readRecords, cancellationToken))
+        //The leaves already start at the first requested row, see ReadColumnAsync
+        foreach (var value in builder.ReadRows(0, readRecords, cancellationToken))
         {
             if (isFirstColumn)
             {
@@ -129,13 +130,13 @@ public partial class ParquetEngine
     /// Reads the leaf columns beneath <paramref name="field"/> and builds the matching tree of value builders.
     /// </summary>
     private static async Task<FieldValueBuilder> CreateValueBuilderAsync(ParquetSchemaElement field, ParquetRowGroupReader groupReader,
-        CancellationToken cancellationToken)
+        long skipRecords, long readRecords, CancellationToken cancellationToken)
     {
         FieldValueBuilder builder;
         switch (field.FieldType)
         {
             case FieldTypeId.Primitive:
-                var column = await ReadColumnAsync(groupReader, field, cancellationToken);
+                var column = await ReadColumnAsync(groupReader, field, skipRecords, readRecords, cancellationToken);
                 var leaf = new LeafCursor(column, column.RepetitionLevels, column.DefinitionLevels, field.Levels.MaxDefinitionLevel);
                 builder = new PrimitiveValueBuilder(leaf, column.ValueType);
                 break;
@@ -146,28 +147,36 @@ public partial class ParquetEngine
                 {
                     //The repeated node is the element itself, and its own repetition makes it the list.
                     //So we let this recursive call to CreateValueBuilderAsync create the list wrapper at the end.
-                    builder = await CreateValueBuilderAsync(repeatedField, groupReader, cancellationToken);
+                    builder = await CreateValueBuilderAsync(repeatedField, groupReader, skipRecords, readRecords, cancellationToken);
                 }
                 else
                 {
                     //This is a regular three-tier list; we need to go one level deeper
                     var elementField = repeatedField.GetListItemField();
-                    var element = await CreateValueBuilderAsync(elementField, groupReader, cancellationToken);
+                    var element = await CreateValueBuilderAsync(elementField, groupReader, skipRecords, readRecords, cancellationToken);
                     builder = new ListValueBuilder(repeatedField.Levels.MaxDefinitionLevel, repeatedField.Levels.MaxRepetitionLevel, element);
                 }
                 break;
             case FieldTypeId.Map:
                 var keyValueField = field.GetMapKeyValueField();
-                var key = await CreateValueBuilderAsync(keyValueField.GetMapKeyField(), groupReader, cancellationToken);
-                var value = await CreateValueBuilderAsync(keyValueField.GetMapValueField(), groupReader, cancellationToken);
-                builder = new MapValueBuilder(keyValueField.Levels.MaxDefinitionLevel, keyValueField.Levels.MaxRepetitionLevel, key, value);
+                var key = await CreateValueBuilderAsync(keyValueField.GetMapKeyField(), groupReader, skipRecords, readRecords, cancellationToken);
+                if (field.IsKeyOnlyMap)
+                {
+                    //No values, so the repeated key_value node makes a list of the keys (like the repeated node of a LIST does)
+                    builder = new ListValueBuilder(keyValueField.Levels.MaxDefinitionLevel, keyValueField.Levels.MaxRepetitionLevel, key);
+                }
+                else
+                {
+                    var value = await CreateValueBuilderAsync(keyValueField.GetMapValueField(), groupReader, skipRecords, readRecords, cancellationToken);
+                    builder = new MapValueBuilder(keyValueField.Levels.MaxDefinitionLevel, keyValueField.Levels.MaxRepetitionLevel, key, value);
+                }
                 break;
             case FieldTypeId.Struct:
                 var children = field.Children;
                 var fields = new List<FieldValueBuilder>(children.Count);
                 foreach (var child in children)
                 {
-                    fields.Add(await CreateValueBuilderAsync(child, groupReader, cancellationToken));
+                    fields.Add(await CreateValueBuilderAsync(child, groupReader, skipRecords, readRecords, cancellationToken));
                 }
                 builder = new StructValueBuilder(field.Levels.MaxDefinitionLevel, [.. children.Select(child => child.Path)], fields);
                 break;
@@ -253,11 +262,16 @@ public partial class ParquetEngine
         return dataTable;
     }
 
-    private static async Task<ParquetColumnData> ReadColumnAsync(ParquetRowGroupReader groupReader, ParquetSchemaElement field, CancellationToken cancellationToken)
+    private static async Task<ParquetColumnData> ReadColumnAsync(ParquetRowGroupReader groupReader, ParquetSchemaElement field,
+        long skipRecords, long readRecords, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReflectiveColumnReader.ReadAsync(groupReader, field, cancellationToken);
+            //If we're reading the whole row group we should use the full read api as it is faster
+            var isWholeRowGroup = skipRecords == 0 && readRecords >= groupReader.RowCount;
+            return isWholeRowGroup
+                ? await ReflectiveColumnReader.ReadAsync(groupReader, field, cancellationToken)
+                : await ReflectiveColumnReader.ReadRangeAsync(groupReader, field, skipRecords, int.CreateSaturating(readRecords), cancellationToken);
         }
         catch (OverflowException ex)
         {

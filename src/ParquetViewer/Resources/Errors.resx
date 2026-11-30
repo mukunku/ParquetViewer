@@ -307,4 +307,8 @@ If you think the file is valid please consider opening an issue in the GitHub re
     <value>Error rendering results</value>
     <comment>Shown when values can't be converted/shown in the Query Editor page</comment>
   </data>
+  <data name="TooManyRowsErrorMessage" xml:space="preserve">
+    <value>Too many rows to display. Please try loading fewer rows.</value>
+    <comment>Shown when the grid can't display all of the loaded rows, e.g. tens of millions of them</comment>
+  </data>
 </root>

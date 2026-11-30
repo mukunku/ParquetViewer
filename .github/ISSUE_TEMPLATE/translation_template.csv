@@ -6,6 +6,10 @@
 "AboutBox.resx","labelProductName.Text",,"Product Name","Ürün İsmi",""
 "AboutBox.resx","labelVersion.Text",,"Version {0}{1}","Sürüm {0}{1}",""
 "AboutBox.resx","newVersionLabel.Text",,"(Latest: {0})","(Güncel: {0})",""
+"QuickPeekForm.resx","$this.Text",,"Quick Peek","Hızlı Önizleme",""
+"QuickPeekForm.resx","copyToClipboardToolStripMenuItem.Text",,"Copy to clipboard","Panoya kopyala",""
+"QuickPeekForm.resx","saveImageToFileButton.Text",,"Save as PNG","PNG olarak Kaydet",""
+"QuickPeekForm.resx","takeMeBackLinkLabel.Text",,"<<< back","<<< geri",""
 "CustomDateFormatInputForm.resx","$this.Text",,"ParquetViewer - Date Format Configuration","ParquetViewer - Tarih Formatı Ayarı",""
 "CustomDateFormatInputForm.resx","dateFormatDocsLinkLabel.Text",,"Click here to see all format specifiers","Tüm format dizeleri için buraya tıklayın",""
 "CustomDateFormatInputForm.resx","desiredDateFormatTextBox.PlaceholderText",,"E.g. yyyy-MM-dd hh:mm:ss tt","Örnek: yyyy-MM-dd hh:mm:ss tt",""
@@ -129,6 +133,7 @@ Lütfen farklı bir dosya tipi seçin veya kaydetmeye çalıştığınız alan s
 Please try another file format or reduce the amount of columns you are exporting. Your columns: {1}",".xlsx dosya formatı en fazla {0} sütun desteklemektedir.
 
 Lütfen farklı bir dosya tipi seçin veya kaydetmeye çalıştığınız alan sayısını azaltın. Alan sayınız: {1} ",""
+"Errors.resx","TooManyRowsErrorMessage","Shown when the grid can't display all of the loaded rows, e.g. tens of millions of them","Too many rows to display. Please try loading fewer rows.","Gösterilecek satır sayısı çok fazla. Lütfen daha az satır yüklemeyi deneyin.",""
 "Errors.resx","UnexpectedAssemblyVersionErrorFormat","Thrown in the rare case the executable has a non semantic version number","An unexpected assembly version was encountered: {0}","Beklenmedik bir program sürümü ile karşılaşıldı: {0}",""
 "Errors.resx","UnexpectedFileReadErrorMessageFormat","Shown when we can't open a parquet file and we don't know why.","Could not load parquet file.
 
@@ -272,7 +277,9 @@ Onun yerine sonuçlari {2} dosyasına aktarmak ister misiniz?",""
 "Strings.resx","TypeText","Shown in the title bar of quick peek windows for image previews","Type","Format",""
 "Strings.resx","UnsupportedFieldCountTextFormat","Shown in the field selection dialog to indicate how many fields are unsupported by ParquetViewer","Unsupported: {0}","Desteklenmeyen: {0}",""
 "Strings.resx","WordWrapContextMenuItemText","Right click context menu item shown when a column has cut off text and the user right clicks the column header.","Wrap Text","Metni Kaydır",""
-"QuickPeekForm.resx","$this.Text",,"Quick Peek","Hızlı Önizleme",""
-"QuickPeekForm.resx","copyToClipboardToolStripMenuItem.Text",,"Copy to clipboard","Panoya kopyala",""
-"QuickPeekForm.resx","saveImageToFileButton.Text",,"Save as PNG","PNG olarak Kaydet",""
-"QuickPeekForm.resx","takeMeBackLinkLabel.Text",,"<<< back","<<< geri",""
+"Strings.resx","XlsUnsupportedCharactersMessageFormat","Shown when the user exports to an xls file but some text can't be stored in that format (it only supports the characters of the user's own Windows code page, such as Western European, Turkish or Cyrillic, and never Chinese, Japanese, Korean or emoji). {0} is the xls extension and {1} is the xlsx extension, which supports all characters","Some values contain characters that {0} files can't store, such as Chinese, Japanese or emoji.
+
+Would you like to switch to a {1} file instead?","Bazı değerler {0} dosyalarının saklayamadığı karakterler içeriyor (örneğin Çince, Japonca veya emoji).
+
+Onun yerine sonuçları {1} dosyasına aktarmak ister misiniz?",""
+"Strings.resx","XlsUnsupportedCharactersMessageTitle","Title of the prompt asking the user if they want to export to xlsx instead because the data has characters an xls file can't store","Unsupported characters - Switch export type?","Desteklenmeyen karakterler - Dosya tipi değiştirilsin mi?",""

@@ -410,4 +410,14 @@ You can always toggle this on/off from the Edit menu.</value>
     <value>Wrap Text</value>
     <comment>Right click context menu item shown when a column has cut off text and the user right clicks the column header.</comment>
   </data>
+  <data name="XlsUnsupportedCharactersMessageFormat" xml:space="preserve">
+    <value>Some values contain characters that {0} files can't store, such as Chinese, Japanese or emoji.
+
+Would you like to switch to a {1} file instead?</value>
+    <comment>Shown when the user exports to an xls file but some text can't be stored in that format (it only supports the characters of the user's own Windows code page, such as Western European, Turkish or Cyrillic, and never Chinese, Japanese, Korean or emoji). {0} is the xls extension and {1} is the xlsx extension, which supports all characters</comment>
+  </data>
+  <data name="XlsUnsupportedCharactersMessageTitle" xml:space="preserve">
+    <value>Unsupported characters - Switch export type?</value>
+    <comment>Title of the prompt asking the user if they want to export to xlsx instead because the data has characters an xls file can't store</comment>
+  </data>
 </root>
